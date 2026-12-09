@@ -1,34 +1,38 @@
 CC=g++ #Name of compiler
-FLAGS=-std=c++20 -w #Compiler flags (the s makes it silent)
-TARGET=TestFiniteFunctions #Executable name
-OBJECTS=TestFiniteFunctions.o FiniteFunctions.o #CustomFunctions.o
-LIBS=-I ../../GNUplot/ -lboost_iostreams
+FLAGS=-std=c++20 -w #Compiler flags (the -w makes it silent)
+# Boost and gnuplot-iostream: Boost comes from Homebrew (use /usr/local on Intel Macs)
+BREW=/opt/homebrew
+LIBS=-I ../../GNUplot/ -I ${BREW}/include -L ${BREW}/lib -lboost_iostreams
 
-#First target in Makefile is default
-${TARGET}:${OBJECTS} #Make target from objects
-	@echo "Linking..."
-	${CC} ${FLAGS} ${OBJECTS} ${LIBS} -o ${TARGET}
-	@make clean
+# Executables built by 'make'
+TESTS=TestFiniteFunctions TestDistributions PlotMysteryData
 
-TestFiniteFunctions.o : TestFiniteFunctions.cxx FiniteFunctions.h
-	${CC} ${FLAGS} ${LIBS} -c TestFiniteFunctions.cxx
+#First target in Makefile is default: build everything
+all: ${TESTS}
 
-FiniteFunctions.o : FiniteFunctions.cxx FiniteFunctions.h
-	${CC} ${FLAGS} ${LIBS} -c FiniteFunctions.cxx
+TestFiniteFunctions: TestFiniteFunctions.o FiniteFunctions.o
+	${CC} ${FLAGS} TestFiniteFunctions.o FiniteFunctions.o ${LIBS} -o $@
 
-#CustomFunctions.o : CustomFunctions.cxx
-#	${CC} ${FLAGS} ${LIBS} -c CustomFunctions.cxx
-	
-#CalculatePi.o : CalculatePi.cxx
-#	${CC} ${FLAGS} ${LIBS} -c CalculatePi.cxx
+TestDistributions: TestDistributions.o Distributions.o FiniteFunctions.o
+	${CC} ${FLAGS} TestDistributions.o Distributions.o FiniteFunctions.o ${LIBS} -o $@
 
-#CalculatePi : CalculatePi.o
-#	@echo "Linking for CalculatePi..."
-#	${CC} ${FLAGS} CalculatePi.o -o CalculatePi
-#	@make clean
-	
-clean: #No targets just run shell command to rm object files and emacs backups
+PlotMysteryData: PlotMysteryData.o FiniteFunctions.o
+	${CC} ${FLAGS} PlotMysteryData.o FiniteFunctions.o ${LIBS} -o $@
+
+# Object files: compile each .cxx, rebuilding when its header changes
+%.o: %.cxx
+	${CC} ${FLAGS} ${LIBS} -c $<
+
+TestFiniteFunctions.o: FiniteFunctions.h
+FiniteFunctions.o: FiniteFunctions.h
+Distributions.o: Distributions.h FiniteFunctions.h
+TestDistributions.o: Distributions.h FiniteFunctions.h
+PlotMysteryData.o: FiniteFunctions.h
+
+clean: #Remove object files and emacs backups
 	@rm -f *.o *~
 
-cleantarget: #Delete the exectuable
-	@rm -f ${TARGET}
+cleantarget: #Delete the executables
+	@rm -f ${TESTS}
+
+.PHONY: all clean cleantarget

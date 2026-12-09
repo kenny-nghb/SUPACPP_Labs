@@ -1,6 +1,8 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <algorithm>
+#include <random>
 #include "FiniteFunctions.h"
 #include <filesystem> //To check extensions in a nice way
 
@@ -62,8 +64,15 @@ Integration by hand (output needed to normalise function when plotting)
 ###################
 */ 
 double FiniteFunction::integrate(int Ndiv){ //private
-  //ToDo write an integrator
-  return -99;  
+  // Midpoint rule: evaluate the function at the centre of each of Ndiv slices
+  // across [m_RMin, m_RMax] and multiply the sum by the slice width
+  double step = (m_RMax - m_RMin)/(double)Ndiv;
+  double sum = 0.0;
+  for (int i = 0; i < Ndiv; i++){
+    double x = m_RMin + (i + 0.5)*step;
+    sum += this->callFunction(x);
+  }
+  return sum*step;  
 }
 double FiniteFunction::integral(int Ndiv) { //public
   if (Ndiv <= 0){
@@ -122,6 +131,56 @@ void FiniteFunction::plotData(std::vector<double> &points, int Nbins, bool isdat
     m_samples = this->makeHist(points,Nbins);
     m_plotsamplepoints = true;
   }
+}
+
+/*
+###################
+//Sampling (Metropolis algorithm)
+###################
+*/
+// Works for any FiniteFunction: it only calls callFunction(), which subclasses override.
+// proposalSigma sets the width of the normal distribution used to propose each new point.
+std::vector<double> FiniteFunction::sampleMetropolis(int nSamples, double proposalSigma, int nBurnIn){
+  std::random_device rd;
+  std::mt19937 gen(rd());
+  std::uniform_real_distribution<double> uniformRange(m_RMin, m_RMax);
+  std::uniform_real_distribution<double> uniform01(0.0, 1.0);
+  std::normal_distribution<double> proposal(0.0, proposalSigma);
+
+  // Step 1: starting point x_0, uniform across the range
+  double x = uniformRange(gen);
+  double fx = this->callFunction(x);
+
+  std::vector<double> samples;
+  samples.reserve(nSamples);
+  int accepted = 0;
+  int steps = 0;
+  // Burn-in steps are run so the chain forgets its starting point, then discarded
+  while ((int)samples.size() < nSamples){
+    // Step 2: propose y from a normal distribution centred on x
+    double y = x + proposal(gen);
+
+    // Step 3: A = min(f(y)/f(x), 1). Outside the range the function is zero, so y is rejected.
+    double fy = (y >= m_RMin && y <= m_RMax) ? this->callFunction(y) : 0.0;
+    double A = (fx > 0) ? std::min(fy/fx, 1.0) : 1.0;
+
+    // Step 4: accept y if T < A
+    double T = uniform01(gen);
+    if (T < A){
+      x = y;
+      fx = fy;
+      accepted++;
+    }
+    steps++;
+
+    // Step 5: the chain value is x (either the new y or the old x)
+    if (steps > nBurnIn){
+      samples.push_back(x);
+    }
+  }
+  std::cout << "Metropolis sampling: proposal sigma " << proposalSigma
+            << ", acceptance rate " << (double)accepted/steps << std::endl;
+  return samples;
 }
 
 
@@ -186,7 +245,7 @@ void FiniteFunction::generatePlot(Gnuplot &gp){
 
   gp << "set output 'Outputs/png/" << m_FunctionName << ".png'\n";
   if (m_plotfunction==true && m_plotdatapoints==true && m_plotsamplepoints==true){
-    gp << "set terminal pngcairo\n";
+    gp << "set terminal pngcairo noenhanced\n";
     gp << "set output 'Outputs/png/"<<m_FunctionName<<".png'\n"; 
     gp << "set xrange ["<<m_RMin<<":"<<m_RMax<<"]\n";
     gp << "set style line 1 lt 1 lw 2 pi 1 ps 0\n";
@@ -196,7 +255,7 @@ void FiniteFunction::generatePlot(Gnuplot &gp){
     gp.send1d(m_data);
   }
   else if (m_plotfunction==true && m_plotdatapoints==true){
-    gp << "set terminal pngcairo\n";
+    gp << "set terminal pngcairo noenhanced\n";
     gp << "set output 'Outputs/png/"<<m_FunctionName<<".png'\n"; 
     gp << "set xrange ["<<m_RMin<<":"<<m_RMax<<"]\n";
     gp << "set style line 1 lt 1 lw 2 pi 1 ps 0\n";
@@ -205,7 +264,7 @@ void FiniteFunction::generatePlot(Gnuplot &gp){
     gp.send1d(m_data);
   }
   else if (m_plotfunction==true && m_plotsamplepoints==true){
-    gp << "set terminal pngcairo\n";
+    gp << "set terminal pngcairo noenhanced\n";
     gp << "set output 'Outputs/png/"<<m_FunctionName<<".png'\n"; 
     gp << "set xrange ["<<m_RMin<<":"<<m_RMax<<"]\n";
     gp << "set style line 1 lt 1 lw 2 pi 1 ps 0\n";
@@ -214,7 +273,7 @@ void FiniteFunction::generatePlot(Gnuplot &gp){
     gp.send1d(m_samples);
   }
   else if (m_plotfunction==true){
-    gp << "set terminal pngcairo\n";
+    gp << "set terminal pngcairo noenhanced\n";
     gp << "set output 'Outputs/png/"<<m_FunctionName<<".png'\n"; 
     gp << "set xrange ["<<m_RMin<<":"<<m_RMax<<"]\n";
     gp << "set style line 1 lt 1 lw 2 pi 1 ps 0\n";
@@ -223,7 +282,7 @@ void FiniteFunction::generatePlot(Gnuplot &gp){
   }
 
   else if (m_plotdatapoints == true){
-    gp << "set terminal pngcairo\n";
+    gp << "set terminal pngcairo noenhanced\n";
     gp << "set output 'Outputs/png/"<<m_FunctionName<<".png'\n"; 
     gp << "set xrange ["<<m_RMin<<":"<<m_RMax<<"]\n";
     gp << "plot '-' with points ps 1 lc rgb 'black' pt 7 title 'data'\n";
@@ -231,7 +290,7 @@ void FiniteFunction::generatePlot(Gnuplot &gp){
   }
 
   else if (m_plotsamplepoints == true){
-    gp << "set terminal pngcairo\n";
+    gp << "set terminal pngcairo noenhanced\n";
     gp << "set output 'Outputs/png/"<<m_FunctionName<<".png'\n"; 
     gp << "set xrange ["<<m_RMin<<":"<<m_RMax<<"]\n";
     gp << "plot '-' with points ps 2 lc rgb 'blue' title 'sampled data'\n";

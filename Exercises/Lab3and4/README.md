@@ -1,6 +1,6 @@
-# Lab 3 and 4 (Assignment 2)
+# SUPADET Assignment 2
 
-Author: [your name], 2026-12-09
+Author: Kenneth Bruinsslot, 12/9/26
 
 ## Contents
 

@@ -24,6 +24,10 @@ public:
   virtual void printInfo(); //Dump parameter info about the current function (Overridable)
   virtual double callFunction(double x); //Call the function with value x (Overridable)
 
+  //Generate nSamples pseudo-data points from the function using the Metropolis algorithm
+  //proposalSigma is the width of the normal distribution used to propose new points
+  std::vector<double> sampleMetropolis(int nSamples, double proposalSigma = 1.0, int nBurnIn = 1000);
+
   //Protected members can be accessed by child classes but not users
 protected:
   double m_RMin;
